@@ -1,0 +1,76 @@
+@model MvcLab1.Models.WorkTask
+@{
+    ViewData["Title"] = "Детали задачи";
+}
+
+<h1>Детали задачи</h1>
+
+<div>
+    <hr />
+    <dl class="row">
+        <dt class="col-sm-3">@Html.DisplayNameFor(model => model.Id)</dt>
+        <dd class="col-sm-9">@Html.DisplayFor(model => model.Id)</dd>
+
+        <dt class="col-sm-3">@Html.DisplayNameFor(model => model.Title)</dt>
+        <dd class="col-sm-9">@Html.DisplayFor(model => model.Title)</dd>
+
+        <dt class="col-sm-3">@Html.DisplayNameFor(model => model.Description)</dt>
+        <dd class="col-sm-9">@Html.DisplayFor(model => model.Description)</dd>
+
+        <dt class="col-sm-3">@Html.DisplayNameFor(model => model.Priority)</dt>
+        <dd class="col-sm-9">@Html.DisplayFor(model => model.Priority)</dd>
+
+        <dt class="col-sm-3">@Html.DisplayNameFor(model => model.DueDate)</dt>
+        <dd class="col-sm-9">@Model.DueDate.ToString("dd.MM.yyyy")</dd>
+
+        <dt class="col-sm-3">@Html.DisplayNameFor(model => model.Assignee)</dt>
+        <dd class="col-sm-9">@(string.IsNullOrWhiteSpace(Model.Assignee) ? "—" : Model.Assignee)</dd>
+
+        <dt class="col-sm-3">@Html.DisplayNameFor(model => model.Status)</dt>
+        <dd class="col-sm-9">@Html.DisplayFor(model => model.Status)</dd>
+
+        <dt class="col-sm-3">@Html.DisplayNameFor(model => model.IsCompleted)</dt>
+        <dd class="col-sm-9">
+            @if (Model.IsCompleted)
+            {
+                <span class="badge bg-success">Выполнена</span>
+            }
+            else
+            {
+                <span class="badge bg-secondary">Не выполнена</span>
+            }
+        </dd>
+    </dl>
+</div>
+
+<div class="row mt-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5>Просрочка</h5>
+            </div>
+            <div class="card-body">
+                @if (Model.IsOverdue())
+                {
+                    <p class="text-danger"><strong>Задача просрочена</strong></p>
+                    <p>Просрочена на @((DateTime.Today - Model.DueDate.Date).Days) дн.</p>
+                }
+                else if (!Model.IsCompleted)
+                {
+                    <p class="text-success"><strong>В срок</strong></p>
+                    <p>Осталось @((Model.DueDate.Date - DateTime.Today).Days) дн.</p>
+                }
+                else
+                {
+                    <p>Задача выполнена, просрочка не применяется.</p>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="mt-4">
+    <a asp-action="Edit" asp-route-id="@Model.Id" class="btn btn-warning">Редактировать</a>
+    <a asp-action="Index" class="btn btn-secondary">Назад к списку</a>
+    <a asp-action="Delete" asp-route-id="@Model.Id" class="btn btn-danger float-end">Удалить</a>
+</div>
