@@ -1,19 +1,30 @@
+using Microsoft.EntityFrameworkCore;
+using MvcLab1.Data;
 using MvcLab1.Repositories;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
 builder.Services.AddControllersWithViews();
-// Singleton: один список в памяти на всё приложение (Scoped сбрасывал данные после каждого запроса)
-builder.Services.AddSingleton<IWorkTaskRepository, InMemoryWorkTaskRepository>();
+
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"))
+        .LogTo(Console.WriteLine, LogLevel.Information)
+        .EnableSensitiveDataLogging());
+
+// builder.Services.AddSingleton<IWorkTaskRepository, InMemoryWorkTaskRepository>();
+builder.Services.AddScoped<IWorkTaskRepository, EfWorkTaskRepository>();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+using (var scope = app.Services.CreateScope())
+{
+    var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await SeedData.InitializeAsync(dbContext);
+}
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
 
@@ -30,6 +41,5 @@ app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
-
 
 app.Run();

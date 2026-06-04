@@ -1,121 +1,133 @@
-Ход выполнения лабораторной работы №2
+Ход выполнения лабораторной работы №3
 Дисциплина: ТРПО (технологии разработки программного обеспечения)
-Тема: Модели данных, валидация и сервис-репозиторий в ASP.NET Core MVC
+Тема: Entity Framework Core. Миграции. База данных
 Вариант: 8 — Задача (Task), реализация в классе WorkTask
 Проект: MvcLab1 (c:\Users\vacba\Desktop\Скуф 2 год\MvcLab1)
+Основа: проект лабораторной №2 (модель, CRUD, InMemory-репозиторий)
 
 ================================================================================
 1. Цель работы
 ================================================================================
-Освоить работу с моделями предметной области, атрибутами валидации, паттерном
-Repository, внедрением зависимостей (DI) и CRUD-операциями в ASP.NET Core MVC.
+Освоить подключение Entity Framework Core к ASP.NET Core MVC, подход Code-First,
+создание и применение миграций, замену InMemory-репозитория на реализацию с БД
+SQL Server (LocalDB), начальное заполнение данных (Seed Data).
 
 ================================================================================
 2. Теоретическая часть (кратко)
 ================================================================================
-- MVC: Model (WorkTask), View (Razor .cshtml), Controller (TasksController)
-- Валидация: клиентская (jQuery Unobtrusive) и серверная (ModelState, атрибуты)
-- Repository: IWorkTaskRepository + InMemoryWorkTaskRepository
-- DI: AddScoped в Program.cs
-- CRUD: Create, Read (Index/Details), Update (Edit), Delete
+- ORM — отображение классов C# на таблицы SQL
+- DbContext (AppDbContext) — сессия работы с БД, DbSet<WorkTask> — таблица WorkTasks
+- Code-First — схема БД строится из моделей и Fluent API в OnModelCreating
+- Миграции — версионирование схемы (dotnet ef migrations add / database update)
+- Connection String в appsettings.json — строка подключения к LocalDB
+- SaveChanges() — фиксация изменений в БД
+- Scoped для DbContext и EfWorkTaskRepository — один контекст на HTTP-запрос
 
 ================================================================================
 3. Ход практической части
 ================================================================================
 
-Шаг 1. Создание проекта
------------------------
-Команды:
-  cd "c:\Users\vacba\Desktop\Скуф 2 год"
-  dotnet new mvc -n MvcLab1 -o MvcLab1
-  dotnet build
-Результат: шаблон ASP.NET Core MVC 9.0, сборка без ошибок.
+Шаг 1. Установка пакетов Entity Framework Core
+----------------------------------------------
+Команды (версия 9.0.9 под .NET 9):
+  dotnet add package Microsoft.EntityFrameworkCore.SqlServer --version 9.0.9
+  dotnet add package Microsoft.EntityFrameworkCore.Tools --version 9.0.9
+  dotnet add package Microsoft.EntityFrameworkCore.Design --version 9.0.9
+  dotnet tool install --global dotnet-ef --version 9.0.9
 
-Шаг 2. Модель WorkTask (вариант 8)
-----------------------------------
-Файл: Models/WorkTask.cs
-Поля: Id, Title, Description, Priority, DueDate, Assignee, Status, IsCompleted
-Валидация:
-  - Title: обязательно, 3–100 символов
-  - Description: до 500 символов
-  - Priority: Низкий | Средний | Высокий | Критичный
-  - Status: К выполнению | В работе | Выполнено
-  - DueDate: для невыполненных — не раньше сегодня (IValidatableObject)
-Метод: IsOverdue() — true, если задача не выполнена и DueDate < сегодня
-Примечание: класс назван WorkTask из-за конфликта имени Task в .NET.
+Шаг 2. Контекст базы данных AppDbContext
+----------------------------------------
+Файл: Data/AppDbContext.cs
+- DbSet<WorkTask> WorkTasks
+- OnModelCreating: ключ Id, ограничения длин строк, тип date для DueDate,
+  индексы IX_WorkTasks_Priority и IX_WorkTasks_DueDate
 
-Шаг 3. Интерфейс репозитория
-----------------------------
-Файл: Repositories/IWorkTaskRepository.cs
-Методы: GetAll, GetById, Add, Update, Delete, GetByPriority, GetOverdue
-
-Шаг 4. Реализация InMemoryWorkTaskRepository
+Шаг 3. Строка подключения в appsettings.json
 --------------------------------------------
-Файл: Repositories/InMemoryWorkTaskRepository.cs
-- Хранение: List<WorkTask>, счётчик _nextId
-- SeedData: 4 тестовые записи:
-  1) «Настроить CI» — Высокий, через 3 дня, В работе
-  2) «Подготовить отчёт ЛР2» — Критичный, сегодня, К выполнению
-  3) «Исправить баги в модуле задач» — Средний, просрочена (2 дня назад)
-  4) «Code review» — Низкий, выполнена, срок в прошлом
+  "ConnectionStrings": {
+    "DefaultConnection": "Server=(localdb)\\mssqllocaldb;Database=MvcLab1Db;..."
+  }
 
-Шаг 5. Регистрация в Program.cs
+Шаг 4. Регистрация в Program.cs
 -------------------------------
-  builder.Services.AddSingleton<IWorkTaskRepository, InMemoryWorkTaskRepository>();
-  (Singleton — данные в памяти сохраняются между запросами; Scoped сбрасывал список.)
+- AddDbContext<AppDbContext> с UseSqlServer и логированием SQL
+- Замена репозитория:
+    // builder.Services.AddSingleton<IWorkTaskRepository, InMemoryWorkTaskRepository>();
+    builder.Services.AddScoped<IWorkTaskRepository, EfWorkTaskRepository>();
+- После Build(): вызов SeedData.InitializeAsync через CreateScope
 
-Шаг 6. Контроллер TasksController
----------------------------------
-Файл: Controllers/TasksController.cs
-- Внедрение IWorkTaskRepository через конструктор
-- CRUD + TempData после успешных операций
-- [ValidateAntiForgeryToken] на POST
-- Доп. действия: Priority, Overdue
+Шаг 5. Миграция InitialCreate
+-----------------------------
+Команды:
+  dotnet ef migrations add InitialCreate
+  dotnet ef database update
 
-Шаг 7. Представления Razor
---------------------------
-Папка Views/Tasks/:
-  - Index.cshtml — таблица, бейджи, просрочка, кнопки CRUD
-  - Create.cshtml, Edit.cshtml — формы с валидацией
-  - Details.cshtml — детали и блок просрочки
-  - Delete.cshtml — подтверждение удаления
-Обновлён Views/Shared/_Layout.cshtml — пункт меню «Задачи».
+Результат:
+- Папка Migrations/ с файлом 20260604124849_InitialCreate.cs
+- Создана БД MvcLab1Db на (localdb)\mssqllocaldb
+- Таблица WorkTasks с полями Id, Title, Description, Priority, DueDate,
+  Assignee, Status, IsCompleted
+
+Шаг 6. Репозиторий EfWorkTaskRepository (вариант 8)
+---------------------------------------------------
+Файл: Repositories/EfWorkTaskRepository.cs
+- Внедение AppDbContext через конструктор
+- GetAll / GetById / Add / Update / Delete — через _context.WorkTasks
+- GetByPriority — LINQ Where по Priority
+- GetOverdue — фильтр с методом IsOverdue() модели
+- SaveChanges() после изменяющих операций
+
+Шаг 7. Seed Data
+----------------
+Файл: Data/SeedData.cs
+- При пустой таблице WorkTasks добавляются 4 тестовые задачи (как в ЛР2):
+  настройка CI, отчёт ЛР2, просроченный баг, выполненный code review
+- Вызывается один раз при старте приложения (если БД пуста)
+
+Шаг 8. Проверка работы
+----------------------
+  dotnet build
+  dotnet run
+
+Проверить в браузере:
+  1) /Tasks — список из БД (4 записи после первого запуска)
+  2) /Tasks/Create — новая задача сохраняется в SQL Server
+  3) /Tasks/Edit, /Tasks/Delete — изменения отражаются в таблице WorkTasks
+  4) /Tasks/Overdue — просроченная задача из SeedData
+  5) В консоли — логи SQL-запросов EF Core
+
+Проверка БД (Visual Studio: SQL Server Object Explorer):
+  (localdb)\MSSQLLocalDB → MvcLab1Db → Tables → dbo.WorkTasks
 
 ================================================================================
 4. Работа с Git
 ================================================================================
-  git init
   git add .
-  git commit -m "Добавить модель WorkTask, репозиторий и CRUD для варианта 8"
-  git tag -a lab2 -m "Лабораторная работа №2 - Модели и репозиторий"
+  git commit -m "ЛР3: EF Core, миграция WorkTasks, EfWorkTaskRepository, SeedData"
+  git tag -a lab3 -m "Лабораторная работа №3 - Entity Framework Core"
 
 Проверка:
   git log --oneline
   git tag -l
 
 ================================================================================
-5. Запуск и проверка
+5. Структура добавленных файлов
 ================================================================================
-  cd MvcLab1
-  dotnet run
-
-Открыть в браузере URL из консоли (обычно https://localhost:5xxx).
-Проверить:
-  1) /Tasks — список 4 задач из SeedData
-  2) /Tasks/Overdue — просроченная задача «Исправить баги...»
-  3) /Tasks/Create — ошибки при Title < 3 символов и DueDate в прошлом
-  4) /Tasks/Details/3 — отображение IsOverdue()
-  5) /Tasks/Edit, /Tasks/Delete — редактирование и удаление
-  6) TempData — зелёное сообщение после создания/изменения
+  Data/AppDbContext.cs
+  Data/SeedData.cs
+  Repositories/EfWorkTaskRepository.cs
+  Migrations/20260604124849_InitialCreate.cs
+  Migrations/AppDbContextModelSnapshot.cs
+  (обновлены: Program.cs, appsettings.json, MvcLab1.csproj)
 
 ================================================================================
 6. Выводы
 ================================================================================
-В ходе работы реализовано веб-приложение ASP.NET Core MVC с моделью задачи
-(вариант 8), серверной и клиентской валидацией, паттерном Repository с хранением
-в памяти, полным набором CRUD-представлений и регистрацией сервисов через DI.
-Освоены атрибуты DataAnnotations, ModelState, TempData, Razor Tag Helpers и
-базовые команды Git с тегом lab2.
+InMemory-репозиторий заменён на EfWorkTaskRepository с постоянным хранением в
+SQL Server LocalDB. Настроен Code-First, создана и применена миграция
+InitialCreate для сущности WorkTask (вариант 8). Данные инициализируются через
+SeedData при первом запуске. CRUD-контроллер TasksController работает без
+изменений благодаря интерфейсу IWorkTaskRepository.
 
-Дополнительно для отчёта в Word: сделать скриншоты списка задач, формы с
-ошибками валидации, Details, git log и вставить на титульный лист ФИО и группу.
+Для отчёта: скриншоты списка задач, SQL Server Object Explorer (таблица WorkTasks),
+лога SQL в консоли, git log и тег lab3.
