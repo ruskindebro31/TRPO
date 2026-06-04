@@ -1,0 +1,14 @@
+## .NET
+bin/
+obj/
+out/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+.idea/
+
+## OS
+Thumbs.db
+.DS_Store

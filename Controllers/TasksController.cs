@@ -13,6 +13,12 @@ public class TasksController : Controller
         _repository = repository;
     }
 
+    private static void NormalizeTask(WorkTask task)
+    {
+        if (task.Status == "Выполнено")
+            task.IsCompleted = true;
+    }
+
     public IActionResult Index()
     {
         var tasks = _repository.GetAll();
@@ -38,6 +44,7 @@ public class TasksController : Controller
     {
         if (ModelState.IsValid)
         {
+            NormalizeTask(task);
             _repository.Add(task);
             TempData["SuccessMessage"] = "Задача успешно добавлена!";
             return RedirectToAction(nameof(Index));
@@ -62,6 +69,7 @@ public class TasksController : Controller
 
         if (ModelState.IsValid)
         {
+            NormalizeTask(task);
             _repository.Update(task);
             TempData["SuccessMessage"] = "Задача успешно обновлена!";
             return RedirectToAction(nameof(Index));

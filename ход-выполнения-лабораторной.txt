@@ -61,7 +61,8 @@ Repository, внедрением зависимостей (DI) и CRUD-опер�
 
 Шаг 5. Регистрация в Program.cs
 -------------------------------
-  builder.Services.AddScoped<IWorkTaskRepository, InMemoryWorkTaskRepository>();
+  builder.Services.AddSingleton<IWorkTaskRepository, InMemoryWorkTaskRepository>();
+  (Singleton — данные в памяти сохраняются между запросами; Scoped сбрасывал список.)
 
 Шаг 6. Контроллер TasksController
 ---------------------------------

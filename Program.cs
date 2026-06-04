@@ -4,7 +4,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.AddControllersWithViews();
-builder.Services.AddScoped<IWorkTaskRepository, InMemoryWorkTaskRepository>();
+// Singleton: один список в памяти на всё приложение (Scoped сбрасывал данные после каждого запроса)
+builder.Services.AddSingleton<IWorkTaskRepository, InMemoryWorkTaskRepository>();
 
 var app = builder.Build();
 
@@ -16,7 +17,9 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
-app.UseHttpsRedirection();
+if (!app.Environment.IsDevelopment())
+    app.UseHttpsRedirection();
+
 app.UseRouting();
 
 app.UseAuthorization();
